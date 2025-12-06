@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
-import pandas as pd
-from flask import Flask,request,jsonify
+"""
+基于Hive的热播电视剧数据分析预测系统 - Web服务主程序
+模块化架构重构版本
+"""
+
+from flask import Flask, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from flask_cors import CORS
-from sklearn.model_selection import train_test_split
 from sqlalchemy import text, func
 import webbrowser
 import threading
-import pandas as pd
-import numpy as np
-import mysql.connector
-from sklearn.linear_model import LinearRegression
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import mean_squared_error
 import pymysql as MySQLdb
+
+# 导入模块化组件
+from modules.prediction import get_predictor
 
 app = Flask(__name__)
 CORS(app, supports_credentials=True,resources=r'/*')
@@ -89,15 +89,8 @@ def get_tvs():
     })
 
 
-# 处理播放数量的单位转换函数
-def convert_number(x):
-    if '亿次播放' in x:
-        num = float(x.replace('亿次播放', '')) * 100000000
-    elif '万次播放' in x:
-        num = float(x.replace('万次播放', '')) * 10000
-    else:
-        num = float(x)
-    return num
+# 注意：convert_number函数已移至modules.prediction模块
+# 如需使用，请从该模块导入
 
 
 @app.route('/login', methods=['GET'])
@@ -132,46 +125,50 @@ def register():
 
 @app.route('/zip/yuce', methods=['GET'])
 def yuce():
-    number = request.args.get('number')
-    rate_count = request.args.get('rate_count')
-    mydb = mysql.connector.connect(
-        host="localhost",  # 替换为实际的数据库主机地址
-        user="root",  # 替换为实际的数据库用户名
-        password="root",  # 替换为实际的数据库密码
-        database="py_tv"  # 替换为实际的数据库名称
-    )
-    query = "SELECT number, rate_count, rate_source FROM tv"
-    df = pd.read_sql(query, mydb)
-    mydb.close()
-
-    # 应用函数进行数据预处理，将播放数量转换为数值
-    df['number'] = df['number'].apply(convert_number)
-
-    # 提取特征和目标变量,播放量，点评人数，分数
-    X = df[['number', 'rate_count']].values
-    y = df['rate_source'].values
-
-    # 划分训练集和测试集，测试集占比30%，设置随机种子保证可重复性
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
-
-    # 创建线性回归模型对象并训练模型
-    model = LinearRegression()
-    model.fit(X_train, y_train)
-
-    # 在测试集上进行预测并计算均方误差评估模型
-    y_pred = model.predict(X_test)
-    mse = mean_squared_error(y_test, y_pred)
-    print(f"均方误差：{mse}")
-
-    # 模拟新数据进行预测示例
-    new_data = {'number': number+'万次播放', 'rate_count': int(rate_count)}
-    new_data['number'] = convert_number(new_data['number'])
-
-    new_X = np.array([[new_data['number'], new_data['rate_count']]])
-    predicted_score = model.predict(new_X)[0]
-    print(f"预测的分数：{predicted_score}")
-
-    return jsonify({'data':predicted_score,'code':0,'msg':'success'})
+    """
+    评分预测接口（使用模块化预测模块）
+    """
+    number = request.args.get('number', '0')
+    rate_count = request.args.get('rate_count', '0')
+    
+    try:
+        # 使用模块化预测器
+        predictor = get_predictor()
+        
+        # 如果模型未训练，先训练
+        if not predictor.is_trained:
+            print("模型未训练，开始训练...")
+            predictor.train_from_mysql(
+                host="localhost",
+                user="root",
+                password="root",
+                database="py_tv"
+            )
+        
+        # 格式化播放量（如果不是标准格式，添加"万次播放"后缀）
+        if '万次播放' not in number and '亿次播放' not in number and '次播放' not in number:
+            number = number + '万次播放'
+        
+        # 预测
+        predicted_score = predictor.predict(number, int(rate_count))
+        
+        # 获取模型信息
+        model_info = predictor.get_model_info()
+        
+        return jsonify({
+            'data': round(predicted_score, 2),
+            'code': 0,
+            'msg': 'success',
+            'model_info': model_info
+        })
+        
+    except Exception as e:
+        print(f"预测错误: {e}")
+        return jsonify({
+            'data': 0,
+            'code': 1,
+            'msg': f'预测失败: {str(e)}'
+        })
 
 
 @app.route('/zip/tvList', methods=['GET'])

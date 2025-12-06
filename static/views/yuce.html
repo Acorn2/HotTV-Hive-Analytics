@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>电视剧分数预测</title>
+</head>
+
+<body>
+    <h1>电视剧分数预测</h1>
+    <form id="predictionForm">
+        <label for="number">观影数量：</label>
+        <input type="text" id="number" placeholder="请输入观影数量"> 万次播放<br>
+
+        <label for="rate_count">点评人数：</label>
+        <input type="number" id="rate_count" placeholder="请输入点评人数"><br>
+
+        <input type="submit" value="预测分数">
+    </form>
+    <div id="result"></div>
+
+    <script>
+        document.getElementById('predictionForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            // 获取用户输入的值
+            var number = document.getElementById('number').value;
+            var rate_count = document.getElementById('rate_count').value;
+
+            // 创建XMLHttpRequest对象（兼容不同浏览器）
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', '/zip/yuce?number=' + number + '&rate_count=' + rate_count, true);
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState === 4 && xhr.status === 200) {
+                    var response = JSON.parse(xhr.responseText);
+                    if (response.code === 0) {
+                        document.getElementById('result').innerHTML = '预测的分数为：' + response.data;
+                    } else {
+                        document.getElementById('result').innerHTML = '预测失败：' + response.msg;
+                    }
+                }
+            };
+            xhr.send();
+        });
+    </script>
+</body>
+
+</html>

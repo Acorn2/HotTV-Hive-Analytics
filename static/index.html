@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/html">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quick Start - Layui</title>
+    <link href="./css/layui.css" rel="stylesheet">
+    <link href="./css/my.css" rel="stylesheet">
+    <style>
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+        }
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 10%, #1a2da5, #150101);
+            box-shadow: 0 0 10px rgba(0, 128, 0, 0.5); /* 添加内阴影效果，使其具有科技感 */
+            color: #fff;
+            /*background-color: #000;*/
+        }/*这里是关键*/
+        .my-title {
+            height: 100px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .stars {
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+        }
+        .star {
+            position: absolute;
+            background-color: white;
+            border-radius: 50%;
+        }
+        /*.mybg {*/
+        /*    background-color: rgba(54,54,54, 1);;*/
+        /*    background-size: cover;*/
+        /*}*/
+        .mylay {
+            /*border: 2px solid #333333;*/
+            margin: 0 auto;
+            width: 100%;
+            height: 100%;
+            margin-left: 2%;
+            margin-right: 2%;
+            margin-left: 2%;
+            margin-bottom: 2%;
+            padding-left: 1%;
+            padding-right: 1%;
+            padding-top: 1%;
+            padding-bottom: 1%;
+        }
+        .mycard-box{
+            padding-right:1%
+        }
+        .mycard {
+            /*background: linear-gradient(to bottom, rgba(26, 45, 165, 0.1), rgba(21, 1, 1, 0.1));*/
+            background-color: rgba(255, 255, 255, 0.0);
+            border: 3px solid #4CAF50; /* 设置边框，2px 宽度，绿色 */
+            border-radius: 25px; /* 设置圆角半径为10px，这个值可以根据需要调整 */
+            box-shadow: 0 0 10px rgb(255, 255, 255); /* 添加内阴影效果，使其具有科技感 */
+        }
+        .layui-table-cell{
+            border: none !important;
+            white-space: nowrap; /* 不换行 */
+            overflow: hidden; /* 隐藏溢出内容 */
+            text-overflow: ellipsis; /* 显示省略号 */
+        }
+        .layui-table-view {
+            border: none !important;
+        }
+        .layui-table-header{
+            border: none !important;
+        }
+        /*.layui-table-body {*/
+        /*    background-color: rgba(255, 255, 255, 0.7);*/
+        /*}*/
+        .layui-table{
+            background-color: rgba(255, 255, 255, 0);
+        }
+        /* 隐藏垂直滚动条 */
+        .layui-table-body::-webkit-scrollbar {
+            width: 0 !important;
+        }
+        /* 使水平滚动条透明 */
+        .layui-table-body::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        /* 设置水平滚动条样式 */
+        .layui-table-body::-webkit-scrollbar-thumb {
+            background: transparent;
+        }
+        .my-tags{
+            font-size: 24px; /* 设置字体大小 */
+            font-weight: bold; /* 设置加粗样式 */
+            color: #ccc;
+        }
+        .layui-table-click, .layui-table-hover{
+             background-color: rgb(255, 255, 255, 0.2);
+         }
+    </style>
+</head>
+<body>
+
+
+<!-- HTML Content -->
+<!--<div class="layui-container mylay">-->
+<!--    <div class="layui-row layui-row-sm" style="height:100%">-->
+<!--        <div class="layui-col-md6" style="background-color: #cccccc; height:100%">50%</div>-->
+<!--        <div class="layui-col-md6" style="background-color: #aaaaaa; height:100%">50%</div>-->
+<!--    </div>-->
+<!--</div>-->
+
+<!--<div id="chartContainer" style="width: 100%; height: 400px; " ></div>-->
+<div class="layui-container mylay stars" style="height:100%;width: 96%">
+
+    <div class="layui-row-md12 my-title" style="width: 100%">
+        <span style="font-size: 63px;color: whitesmoke" > 可视化大屏</span>
+    </div>
+    <div class="layui-row-md6" style="height:86%;width: 100%">
+        <div class="layui-col-md8 mycard-box" style="height:100%; ">
+            <div class="layui-card layui-col-md12 mycard " style="height:60%">
+                <div class="layui-card-header"><span class="my-tags">标签</span></div>
+                <div class="layui-card-body" style="height: 100%">
+                    <div  id="tagData" style="width: 100%;height:100%;"></div>
+                </div>
+            </div>
+
+            <div style="height:40%;">
+                <div class="layui-col-md6" style="height:100%;padding-right: 1%">
+                    <div class="layui-card  mycard mycard-box" style="height:100%">
+                        <div class="layui-card-header"><span class="my-tags">演员</span></div>
+                        <div class="layui-card-body" style="height: 100%">
+                            <div  id="actorData" style="width: 100%;height:100%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="layui-col-md6" style="height:100%">
+                    <div class="layui-card  mycard mycard-box" style="height:100%">
+                        <div class="layui-card-header"><span class="my-tags">地区</span></div>
+                        <div class="layui-card-body" style="height: 100%">
+                            <div  id="areaData" style="width: 100%;height:100%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="layui-col-md4" style="height:100%">
+            <div class="layui-row-md6" style="height:100%">
+                <div class="layui-card layui-row-md6 mycard" style="height:60%" id="highvisitparent">
+                    <div class="layui-card-header"><span class="my-tags">热播</span></div>
+                    <div class="layui-card-body" style="height:50%" >
+                        <table class="layui-hide" id="highvisit" lay-filter="test"></table>
+                    </div>
+                </div>
+                <div class="layui-card layui-row-md6 mycard" style="height:40%">
+                    <div class="layui-card-header"><span class="my-tags">热评电视剧</span></div>
+                    <div class="layui-card-body" style="height:100%">
+                        <div  id="highRate" style="width: 100%;height:100%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+<!--<script src="./js/jquery.js"></script>-->
+<script src="./js/layui.js"></script>
+<!--<script src="./js/echarts.js"></script>-->
+
+<script>
+    layui.config({
+        base: './js/',
+        echarts: './echarts.js'
+    })
+    function generateStars(count) {
+        const stars = [];
+        const centerX = window.innerWidth / 2;
+        const centerY = window.innerHeight / 2;
+        const maxDistance = Math.min(centerX, centerY) * 2;
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * 2 * Math.PI;
+            const distance = Math.random() * maxDistance;
+            const x = centerX + Math.cos(angle) * distance;
+            const y = centerY + Math.sin(angle) * distance;
+
+            const star = document.createElement('div');
+            star.className = 'star';
+            star.style.top = `${y}px`;
+            star.style.left = `${x}px`;
+            star.style.width = `${Math.random() * 2 + 1}px`;
+            star.style.height = star.style.width;
+            star.style.opacity = Math.random();
+            stars.push(star);
+        }
+        return stars;
+    }
+    const starContainer = document.querySelector('.stars');
+    const stars = generateStars(20);
+    stars.forEach(star => starContainer.appendChild(star));
+
+</script>
+
+<!-- 标签-->
+<script>
+    layui.use(['jquery', 'echarts'], function(){
+        var $ = layui.jquery;
+
+        function renderTags(all, max, chartsTitle, chartsData, pipes){
+            var echarts = layui.echarts;
+            var tagDataDiv = document.getElementById('tagData');
+            var chart = echarts.init(tagDataDiv);
+            var option = {
+                textStyle: {
+                    color: '#ccc' // 设置字体颜色为白色
+                },
+                tooltip: {
+                    textStyle:{
+                        fontSize: 18
+                    }
+                },
+                title: [
+                    {
+                        text: '比例图',
+                        left: '90%',
+                        textAlign: 'center',
+                        textStyle: {
+                            color: '#ccc' // 设置字体颜色为白色
+                        },
+                    }
+
+                ],
+                grid: [
+                    {
+                        top: 10,
+                        width: '50%',
+                        left: 10,
+                        containLabel: true,
+                    }
+                ],
+                xAxis: [
+                    {
+                        type: 'value',
+                        max: max+25,
+                        splitLine: {
+                            show: false
+                        }
+                    }
+                ],
+                yAxis: [
+                    {
+                        type: 'category',
+                        data: chartsTitle,
+                        axisLabel: {
+                            interval: 0,
+                            rotate: 30,
+                            textStyle: {
+                                // fontWeight: 'bold' // 设置字体加粗
+                            }
+                        },
+                        splitLine: {
+                            show: false
+                        },
+
+                    }
+                ],
+                series: [
+                    {
+                        type: 'bar',
+                        stack: 'chart',
+                        z: 3,
+                        label: {
+                            position: 'right',
+                            show: true,
+                            backgroundColor: 'transparent', // 设置标签背景颜色为透明
+                            borderColor: 'transparent', // 设置标签边框颜色为透明
+                            color: '#fff'
+                        },
+                        data: chartsData
+                    },
+                    // {
+                    //     type: 'bar',
+                    //     stack: 'chart',
+                    //     silent: true,
+                    //     itemStyle: {
+                    //         color: '#eee'
+                    //     },
+                    //     data: Object.keys(chartsData).map(function (curr) {
+                    //         return all - curr ;
+                    //     })
+                    // },
+                    {
+                        type: 'pie',
+                        radius: [0, '60%'],
+                        center: ['75%', '40%'],
+                        label: {
+                            color: '#fff',
+                            backgroundColor: 'transparent', // 设置标签背景颜色为透明
+                            borderColor: 'transparent', // 设置标签边框颜色为透明
+                        },
+                        data: Object.keys(pipes).map(function (key) {
+                            return {
+                                name: key,
+                                value: pipes[key]
+                            };
+                        })
+                    },
+
+                ]
+            };
+            // 将参数和数据传入echarts实例中
+            chart.setOption(option);
+        }
+        $.ajax({
+            url: 'http://127.0.0.1:5000/zip/tvTags', // 替换成您的 AJAX 请求地址
+            type: 'GET',
+            dataType: 'json',
+            success: function(data){
+                // 渲染图表
+                var d = data
+                renderTags(d.all, d.max, d.chartTitle, d.chartsData ,d.pipData);
+            },
+            error: function(xhr, status, error){
+            }
+        });
+
+    })
+
+
+</script>
+
+<!--演员-->
+<script>
+    layui.use(['jquery', 'echarts'], function(){
+        var $ = layui.jquery;
+        function renderActor(actor, number){
+           var echarts = layui.echarts;
+           var actorDataDiv = document.getElementById('actorData');
+           var chart = echarts.init(actorDataDiv);
+           var option = {
+               textStyle: {
+                   color: '#ccc' // 设置字体颜色为白色
+               },
+               tooltip: {
+                   trigger: 'axis', // 设置触发类型为坐标轴
+                   axisPointer: { // 坐标轴指示器配置项
+                       type: 'shadow' // 阴影指示器
+                   }
+               },
+               xAxis: {
+                   type: 'category',
+                   data: actor,
+                   axisLabel: {
+                       rotate: 30,
+                       formatter: function(value) {
+                           // 截取前五个字符并返回
+                           return value.substring(0, 3) + '...';
+                       }
+                   }
+
+               },
+               grid: {
+                   top: '10%',
+                   left: '3%',
+                   right: '4%',
+                   bottom: '20%',
+                   containLabel: true
+               },
+               yAxis: {
+                   type: 'value'
+               },
+               series: [
+                   {
+                       data: number,
+                       type: 'bar',
+                       label: {
+                           color: '#fff',
+                           position: 'top',
+                           show: true,
+                           backgroundColor: 'transparent', // 设置标签背景颜色为透明
+                           borderColor: 'transparent', // 设置标签边框颜色为透明
+                       },
+                   }
+               ]
+           };
+           // 将参数和数据传入echarts实例中
+           chart.setOption(option);
+       }
+        $.ajax({
+            url: 'http://127.0.0.1:5000/zip/tvActor', // 替换成您的 AJAX 请求地址
+            type: 'GET',
+            dataType: 'json',
+            success: function(data){
+                // 渲染图表
+                renderActor(data.title,data.number);
+            },
+            error: function(xhr, status, error){
+                renderActor([],[]);
+            }
+        });
+
+    })
+</script>
+
+<!--地区-->
+<script>
+    layui.use(['jquery', 'echarts'], function(){
+        var $ = layui.jquery;
+
+        function  renderArea(area, number){
+            var echarts = layui.echarts;
+            var areaDataDiv = document.getElementById('areaData');
+            var chart = echarts.init(areaDataDiv);
+            var option = {
+                textStyle: {
+                    color: '#ccc' // 设置字体颜色为白色
+                },
+                tooltip: {
+                    trigger: 'axis', // 设置触发类型为坐标轴
+                    axisPointer: { // 坐标轴指示器配置项
+                        type: 'shadow' // 阴影指示器
+                    }
+                },
+                xAxis: {
+                    type: 'category',
+                    data: area,
+                    axisLabel: {
+                        rotate: 30,
+                        formatter: function(value) {
+                            // 截取前五个字符并返回
+                            return value.substring(0, 3) + '...';
+                        }
+                    }
+                },
+                grid: {
+                    top: '10%',
+                    left: '3%',
+                    right: '4%',
+                    bottom: '25%',
+                    containLabel: true
+                },
+                yAxis: {
+                    type: 'value'
+                },
+                series: [
+                    {
+                        data: number,
+                        type: 'bar',
+                        label: {
+                            color: '#fff',
+                            position: 'top',
+                            show: true,
+                            backgroundColor: 'transparent', // 设置标签背景颜色为透明
+                            borderColor: 'transparent' // 设置标签边框颜色为透明
+                        },
+                    }
+                ]
+            };
+            // 将参数和数据传入echarts实例中
+            chart.setOption(option);
+        }
+        $.ajax({
+            url: 'http://127.0.0.1:5000/zip/tvArea', // 替换成您的 AJAX 请求地址
+            type: 'GET',
+            dataType: 'json',
+            success: function(data){
+                // 渲染图表
+                renderArea(data.title,data.number);
+            },
+            error: function(xhr, status, error){
+                renderArea([],[]);
+            }
+        });
+
+    })
+</script>
+
+<!--热评-->
+<script>
+    layui.use(['jquery', 'echarts'], function(){
+        var $ = layui.jquery;
+
+        function renderHighRate(title, number){
+            var echarts = layui.echarts;
+            var highRateDiv = document.getElementById('highRate');
+            var chart = echarts.init(highRateDiv);
+            var option = {
+                textStyle: {
+                    color: '#ccc' // 设置字体颜色为白色
+                },
+                tooltip: {
+                    trigger: 'axis', // 设置触发类型为坐标轴
+                    axisPointer: { // 坐标轴指示器配置项
+                        type: 'shadow' // 阴影指示器
+                    }
+                },
+                xAxis: {
+                    type: 'category',
+                    data: title,
+                    axisLabel: {
+                        rotate: 30,
+                        formatter: function(value) {
+                            // 截取前五个字符并返回
+                            return value.substring(0, 3) + '...';
+                        }
+                    }
+                },
+                grid: {
+                    top: '10%',
+                    left: '3%',
+                    right: '4%',
+                    bottom: '25%',
+                    containLabel: true
+                },
+                yAxis: {
+                    type: 'value'
+                },
+                series: [
+                    {
+                        data: number,
+                        type: 'line',
+                        label: {
+                            position: 'top',
+                            show: true,
+                            backgroundColor: 'transparent', // 设置标签背景颜色为透明
+                            borderColor: 'transparent', // 设置标签边框颜色为透明
+                            color: '#fff'
+                        },
+                        areaStyle: {},
+                    }
+                ]
+            };
+            // 将参数和数据传入echarts实例中
+            chart.setOption(option);
+        }
+        $.ajax({
+            url: 'http://127.0.0.1:5000/zip/tvRate', // 替换成您的 AJAX 请求地址
+            type: 'GET',
+            dataType: 'json',
+            success: function(data){
+                // 渲染图表
+                renderHighRate(data.title,data.number);
+            },
+            error: function(xhr, status, error){
+                renderHighRate([],[]);
+            }
+        });
+    })
+
+</script>
+
+<!--热播-->
+<script>
+     i = 0;
+    // 使用 layui 模块
+    layui.use(['jquery', 'table'], function(){
+        var $ = layui.jquery;
+        var table = layui.table;
+        // 渲染表格
+        table.render({
+            elem: '#highvisit',
+            id: "visitTable",
+            url: 'http://127.0.0.1:5000/zip/tvList',
+            height: '100',
+            skin: 'nob', // 设置表格皮肤为无边框
+            hideHeaders: true, // 隐藏表头
+            cols: [[
+                {field: 'id', title: 'ID', hide: true},  // 隐藏 ID 列
+                {field: 'order', title: '1', align: 'left' ,width: '3%',minWidth: '3%', templet: function(d){
+                        return '<div style="white-space: normal; color: #ccc">' + d.order + '</div>';
+                    }},
+                {field: 'title', title: '2', align: 'left',width: '70%', style: 'color: rgb(0,0,0,0.6); font-weight: bold; color: #ccc' , event: 'clickField'},
+                {field: 'number', title: '3', align: 'left',width: '25%', style: 'color: rgb(0,0,0,0.6); font-weight: bold; color: #ccc'}
+            ]],
+            done: function (res,curr,count){
+                $('th').hide();
+                if (i > 0) {
+                    return
+                }
+                i ++
+                var tableInstance = this;
+                var divElement = document.getElementById("highvisitparent"); // 替换成您要查看的 div 元素的 ID
+                var actualHeight = divElement.offsetHeight;
+                tableInstance.height = actualHeight - 10;
+                table.reload('visitTable',{
+                    height:  actualHeight*0.95
+                })
+                var tableElem = this.elem;
+                table.on('tool(test)', function(obj){
+                    var data = obj.data; // 获取当前行数据
+                    var event = obj.event; // 获取当前行工具条事件
+
+                    if(event === 'clickField'){ // 如果是点击字段事件
+                        // 执行页面跳转，这里是跳转到指定页面并传递参数
+                        // window.location.href = '/your/target/page?url=' + encodeURIComponent(data.username);
+                        var targetPageUrl = "https://www.bilibili.com/bangumi/media/md" + data.id;
+                        window.open(targetPageUrl, '_blank');
+
+                    }
+                });
+            }
+        });
+
+    });
+
+</script>
+
+
+</body>
+</html>

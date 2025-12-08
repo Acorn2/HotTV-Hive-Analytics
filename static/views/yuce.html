@@ -1,46 +1,545 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 
 <head>
     <meta charset="UTF-8">
-    <title>电视剧分数预测</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电视剧播放量预测</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            padding: 40px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        /* 演员下拉搜索框 */
+        .actor-select-wrapper {
+            position: relative;
+        }
+
+        #actorSearch {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        #actorSearch:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        #actorDropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #ddd;
+            border-top: none;
+            border-radius: 0 0 5px 5px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        #actorDropdown.show {
+            display: block;
+        }
+
+        .actor-option {
+            padding: 10px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+            transition: background-color 0.2s;
+        }
+
+        .actor-option:hover {
+            background-color: #f5f5f5;
+        }
+
+        .actor-option:last-child {
+            border-bottom: none;
+        }
+
+        /* 已选演员显示 */
+        .selected-actors {
+            margin-top: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .selected-item {
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .selected-item .remove {
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            line-height: 1;
+        }
+
+        .selected-item .remove:hover {
+            opacity: 0.8;
+        }
+
+        /* 标签多选区域 */
+        .tags-container {
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            background: #f9f9f9;
+        }
+
+        .tag-item {
+            display: inline-block;
+            margin: 5px;
+        }
+
+        .tag-item input[type="checkbox"] {
+            display: none;
+        }
+
+        .tag-item label {
+            display: inline-block;
+            padding: 8px 15px;
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: normal;
+            margin: 0;
+            font-size: 13px;
+        }
+
+        .tag-item input[type="checkbox"]:checked + label {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .tag-item label:hover {
+            border-color: #667eea;
+        }
+
+        /* 提交按钮 */
+        .submit-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 20px;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .submit-btn:active {
+            transform: translateY(0);
+        }
+
+        /* 结果显示 */
+        #result {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f0f0f0;
+            border-radius: 5px;
+            text-align: center;
+            display: none;
+        }
+
+        #result.show {
+            display: block;
+        }
+
+        .result-success {
+            color: #28a745;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .result-error {
+            color: #dc3545;
+            font-size: 16px;
+        }
+
+        .result-value {
+            font-size: 32px;
+            color: #667eea;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #999;
+            margin-top: 5px;
+        }
+    </style>
 </head>
 
 <body>
-    <h1>电视剧分数预测</h1>
-    <form id="predictionForm">
-        <label for="number">观影数量：</label>
-        <input type="text" id="number" placeholder="请输入观影数量"> 万次播放<br>
+    <div class="container">
+        <h1>电视剧播放量预测</h1>
+        <form id="predictionForm">
+            <!-- 演员选择 -->
+            <div class="form-group">
+                <label for="actorSearch">选择演员（可多选）：</label>
+                <div class="actor-select-wrapper">
+                    <input type="text" id="actorSearch" placeholder="输入演员名称搜索..." autocomplete="off">
+                    <div id="actorDropdown"></div>
+                </div>
+                <div class="hint">输入演员名称进行搜索，点击选择</div>
+                <div class="selected-actors" id="selectedActors"></div>
+            </div>
 
-        <label for="rate_count">点评人数：</label>
-        <input type="number" id="rate_count" placeholder="请输入点评人数"><br>
+            <!-- 标签选择 -->
+            <div class="form-group">
+                <label>选择标签（可多选）：</label>
+                <div class="tags-container" id="tagsContainer">
+                    <div style="text-align: center; color: #999;">加载中...</div>
+                </div>
+            </div>
 
-        <input type="submit" value="预测分数">
-    </form>
-    <div id="result"></div>
+            <button type="submit" class="submit-btn" id="submitBtn">预测播放量</button>
+        </form>
+
+        <div id="result"></div>
+    </div>
 
     <script>
-        document.getElementById('predictionForm').addEventListener('submit', function (e) {
-            e.preventDefault();
-            // 获取用户输入的值
-            var number = document.getElementById('number').value;
-            var rate_count = document.getElementById('rate_count').value;
+        // 全局变量
+        let allActors = [];
+        let selectedActors = [];
+        let allTags = [];
+        let selectedTags = [];
+        let searchTimeout = null;
 
-            // 创建XMLHttpRequest对象（兼容不同浏览器）
-            var xhr = new XMLHttpRequest();
-            xhr.open('GET', '/zip/yuce?number=' + number + '&rate_count=' + rate_count, true);
-            xhr.onreadystatechange = function () {
-                if (xhr.readyState === 4 && xhr.status === 200) {
-                    var response = JSON.parse(xhr.responseText);
-                    if (response.code === 0) {
-                        document.getElementById('result').innerHTML = '预测的分数为：' + response.data;
-                    } else {
-                        document.getElementById('result').innerHTML = '预测失败：' + response.msg;
-                    }
-                }
-            };
-            xhr.send();
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            loadTags();
+            setupActorSearch();
+            setupFormSubmit();
         });
+
+        // 加载所有标签
+        function loadTags() {
+            fetch('/zip/tags')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.code === 0) {
+                        allTags = data.data;
+                        renderTags();
+                    } else {
+                        document.getElementById('tagsContainer').innerHTML = 
+                            '<div style="text-align: center; color: #dc3545;">加载标签失败：' + data.msg + '</div>';
+                    }
+                })
+                .catch(error => {
+                    console.error('加载标签错误:', error);
+                    document.getElementById('tagsContainer').innerHTML = 
+                        '<div style="text-align: center; color: #dc3545;">加载标签失败</div>';
+                });
+        }
+
+        // 渲染标签
+        function renderTags() {
+            const container = document.getElementById('tagsContainer');
+            if (allTags.length === 0) {
+                container.innerHTML = '<div style="text-align: center; color: #999;">暂无标签数据</div>';
+                return;
+            }
+
+            container.innerHTML = allTags.map(tag => `
+                <div class="tag-item">
+                    <input type="checkbox" id="tag_${tag.name}" value="${tag.name}">
+                    <label for="tag_${tag.name}">${tag.name} (${tag.count})</label>
+                </div>
+            `).join('');
+
+            // 绑定标签选择事件
+            container.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    if (this.checked) {
+                        if (!selectedTags.includes(this.value)) {
+                            selectedTags.push(this.value);
+                        }
+                    } else {
+                        selectedTags = selectedTags.filter(t => t !== this.value);
+                    }
+                });
+            });
+        }
+
+        // 设置演员搜索
+        function setupActorSearch() {
+            const actorSearch = document.getElementById('actorSearch');
+            const actorDropdown = document.getElementById('actorDropdown');
+
+            // 输入搜索
+            actorSearch.addEventListener('input', function() {
+                const keyword = this.value.trim();
+                
+                clearTimeout(searchTimeout);
+                
+                if (keyword.length === 0) {
+                    actorDropdown.classList.remove('show');
+                    return;
+                }
+
+                searchTimeout = setTimeout(() => {
+                    searchActors(keyword);
+                }, 300);
+            });
+
+            // 点击外部关闭下拉框
+            document.addEventListener('click', function(e) {
+                if (!actorSearch.contains(e.target) && !actorDropdown.contains(e.target)) {
+                    actorDropdown.classList.remove('show');
+                }
+            });
+
+            // 聚焦时显示下拉框（如果有内容）
+            actorSearch.addEventListener('focus', function() {
+                if (this.value.trim().length > 0) {
+                    searchActors(this.value.trim());
+                }
+            });
+        }
+
+        // 搜索演员
+        function searchActors(keyword) {
+            fetch(`/zip/actors?keyword=${encodeURIComponent(keyword)}&limit=20`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.code === 0) {
+                        displayActorOptions(data.data);
+                    }
+                })
+                .catch(error => {
+                    console.error('搜索演员错误:', error);
+                });
+        }
+
+        // 显示演员选项
+        function displayActorOptions(actors) {
+            const dropdown = document.getElementById('actorDropdown');
+            
+            if (actors.length === 0) {
+                dropdown.innerHTML = '<div class="actor-option" style="color: #999;">未找到相关演员</div>';
+                dropdown.classList.add('show');
+                return;
+            }
+
+            dropdown.innerHTML = actors
+                .filter(actor => !selectedActors.includes(actor.name))
+                .map(actor => `
+                    <div class="actor-option" data-actor="${actor.name}">
+                        ${actor.name} <span style="color: #999; font-size: 12px;">(${actor.count}部作品)</span>
+                    </div>
+                `).join('');
+
+            // 绑定点击事件
+            dropdown.querySelectorAll('.actor-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    const actorName = this.getAttribute('data-actor');
+                    addActor(actorName);
+                    document.getElementById('actorSearch').value = '';
+                    dropdown.classList.remove('show');
+                });
+            });
+
+            dropdown.classList.add('show');
+        }
+
+        // 添加演员
+        function addActor(actorName) {
+            if (!selectedActors.includes(actorName)) {
+                selectedActors.push(actorName);
+                renderSelectedActors();
+            }
+        }
+
+        // 移除演员
+        function removeActor(actorName) {
+            selectedActors = selectedActors.filter(a => a !== actorName);
+            renderSelectedActors();
+        }
+
+        // 渲染已选演员
+        function renderSelectedActors() {
+            const container = document.getElementById('selectedActors');
+            if (selectedActors.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = selectedActors.map(actor => `
+                <div class="selected-item">
+                    ${actor}
+                    <span class="remove" onclick="removeActor('${actor}')">×</span>
+                </div>
+            `).join('');
+        }
+
+        // 设置表单提交
+        function setupFormSubmit() {
+            document.getElementById('predictionForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                // 获取选中的标签
+                selectedTags = [];
+                document.querySelectorAll('#tagsContainer input[type="checkbox"]:checked').forEach(checkbox => {
+                    selectedTags.push(checkbox.value);
+                });
+
+                // 验证输入
+                if (selectedActors.length === 0 && selectedTags.length === 0) {
+                    showResult('请至少选择一个演员或标签', false);
+                    return;
+                }
+
+                // 提交预测
+                predictPlayCount();
+            });
+        }
+
+        // 预测播放量
+        function predictPlayCount() {
+            const submitBtn = document.getElementById('submitBtn');
+            const resultDiv = document.getElementById('result');
+            
+            // 显示加载状态
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="loading"></span>预测中...';
+            resultDiv.classList.remove('show');
+
+            // 发送请求
+            fetch('/zip/yuce', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    actors: selectedActors,
+                    tags: selectedTags
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '预测播放量';
+                
+                if (data.code === 0) {
+                    const playCount = formatNumber(data.data);
+                    showResult(`预测播放量：<div class="result-value">${playCount}</div>`, true);
+                } else {
+                    showResult('预测失败：' + data.msg, false);
+                }
+            })
+            .catch(error => {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '预测播放量';
+                console.error('预测错误:', error);
+                showResult('预测失败：网络错误', false);
+            });
+        }
+
+        // 格式化数字（播放量）
+        function formatNumber(num) {
+            if (num >= 100000000) {
+                return (num / 100000000).toFixed(1) + '亿次播放';
+            } else if (num >= 10000) {
+                return (num / 10000).toFixed(1) + '万次播放';
+            } else {
+                return num.toLocaleString() + '次播放';
+            }
+        }
+
+        // 显示结果
+        function showResult(message, isSuccess) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = isSuccess ? 'result-success show' : 'result-error show';
+            resultDiv.innerHTML = message;
+        }
+
+        // 全局函数（供HTML调用）
+        window.removeActor = removeActor;
     </script>
 </body>
 

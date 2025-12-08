@@ -123,15 +123,88 @@ def register():
         return '用户名已存在'
 
 
-@app.route('/zip/yuce', methods=['GET'])
-def yuce():
+@app.route('/zip/actors', methods=['GET'])
+def get_actors():
     """
-    评分预测接口（使用模块化预测模块）
+    演员查询接口（支持搜索，用于下拉选择）
     """
-    number = request.args.get('number', '0')
-    rate_count = request.args.get('rate_count', '0')
+    keyword = request.args.get('keyword', '', type=str)
+    limit = request.args.get('limit', 20, type=int)
     
     try:
+        query = text("SELECT actor, number FROM tv_actor WHERE actor LIKE :keyword ORDER BY number DESC LIMIT :limit")
+        result = db.session.execute(query, {'keyword': f'%{keyword}%', 'limit': limit})
+        rows = result.fetchall()
+        
+        actors = [{'name': row.actor, 'count': row.number} for row in rows]
+        
+        return jsonify({
+            'data': actors,
+            'code': 0,
+            'msg': 'success'
+        })
+    except Exception as e:
+        print(f"查询演员错误: {e}")
+        return jsonify({
+            'data': [],
+            'code': 1,
+            'msg': f'查询失败: {str(e)}'
+        })
+
+
+@app.route('/zip/tags', methods=['GET'])
+def get_tags():
+    """
+    标签查询接口（一次性返回所有标签）
+    """
+    try:
+        query = text("SELECT tag_name, tag_number FROM tv_tags ORDER BY tag_number DESC")
+        result = db.session.execute(query)
+        rows = result.fetchall()
+        
+        tags = [{'name': row.tag_name, 'count': row.tag_number} for row in rows]
+        
+        return jsonify({
+            'data': tags,
+            'code': 0,
+            'msg': 'success'
+        })
+    except Exception as e:
+        print(f"查询标签错误: {e}")
+        return jsonify({
+            'data': [],
+            'code': 1,
+            'msg': f'查询失败: {str(e)}'
+        })
+
+
+@app.route('/zip/yuce', methods=['GET', 'POST'])
+def yuce():
+    """
+    播放量预测接口（使用模块化预测模块）
+    接收演员列表和标签列表，预测播放量
+    """
+    # 支持GET和POST请求
+    if request.method == 'POST':
+        data = request.get_json()
+        actors = data.get('actors', [])
+        tags = data.get('tags', [])
+    else:
+        # GET请求：从查询参数获取（兼容旧接口）
+        actors_str = request.args.get('actors', '')
+        tags_str = request.args.get('tags', '')
+        actors = [a.strip() for a in actors_str.split(',') if a.strip()] if actors_str else []
+        tags = [t.strip() for t in tags_str.split(',') if t.strip()] if tags_str else []
+    
+    try:
+        # 验证输入
+        if not actors and not tags:
+            return jsonify({
+                'data': 0,
+                'code': 1,
+                'msg': '请至少选择一个演员或标签'
+            })
+        
         # 使用模块化预测器
         predictor = get_predictor()
         
@@ -145,18 +218,14 @@ def yuce():
                 database="py_tv"
             )
         
-        # 格式化播放量（如果不是标准格式，添加"万次播放"后缀）
-        if '万次播放' not in number and '亿次播放' not in number and '次播放' not in number:
-            number = number + '万次播放'
-        
-        # 预测
-        predicted_score = predictor.predict(number, int(rate_count))
+        # 预测播放量
+        predicted_count = predictor.predict(actors, tags)
         
         # 获取模型信息
         model_info = predictor.get_model_info()
         
         return jsonify({
-            'data': round(predicted_score, 2),
+            'data': round(predicted_count, 0),  # 播放量取整
             'code': 0,
             'msg': 'success',
             'model_info': model_info
@@ -164,6 +233,8 @@ def yuce():
         
     except Exception as e:
         print(f"预测错误: {e}")
+        import traceback
+        traceback.print_exc()
         return jsonify({
             'data': 0,
             'code': 1,

@@ -8,10 +8,16 @@
 2. 模型存储位置：本地文件系统（models/playcount_model.pkl），不依赖数据库
 3. 模型缓存机制：训练一次后保存，后续预测直接加载，不需要重新训练
 4. Hive的作用：作为数据仓库存储原始数据，不是用来存储模型的
+5. 位置权重机制：默认启用，排在前面的演员/标签权重更高（主演权重1.0，依次递减）
 
 使用流程：
 - 首次使用：train_from_mysql() 或 train_from_hive() → 训练并保存模型
 - 后续使用：get_predictor() → 自动加载已保存的模型 → 直接预测
+
+特征编码说明：
+- actor字段：按演员权重从高到低排序，第一个是主演
+- tags字段：按标签重要性从高到低排序，第一个是最重要的标签
+- 位置权重：第1个演员/标签权重1.0，第2个1.0-decay，第3个1.0-2*decay...（最小权重0.1）
 """
 
 import pickle
@@ -33,12 +39,18 @@ warnings.filterwarnings('ignore')
 class PlayCountPredictor:
     """播放量预测器"""
     
-    def __init__(self, model_path: str = "models/playcount_model.pkl"):
+    def __init__(self, model_path: str = "models/playcount_model.pkl", 
+                 use_position_weight: bool = True,
+                 actor_weight_decay: float = 0.2,
+                 tag_weight_decay: float = 0.2):
         """
         初始化预测器
         
         Args:
             model_path: 模型保存路径
+            use_position_weight: 是否使用位置权重（排在前面的演员/标签权重更高）
+            actor_weight_decay: 演员权重衰减率（每个位置递减的权重值，如0.2表示第1个1.0，第2个0.8，第3个0.6...）
+            tag_weight_decay: 标签权重衰减率
         """
         self.model_path = model_path
         self.model = None
@@ -48,6 +60,9 @@ class PlayCountPredictor:
         self.use_log_transform = True  # 是否使用对数变换
         self.scaler = None            # 特征标准化器（可选）
         self.model_type = 'random_forest'  # 模型类型：'linear', 'ridge', 'random_forest', 'gradient_boosting'
+        self.use_position_weight = use_position_weight  # 是否使用位置权重
+        self.actor_weight_decay = actor_weight_decay    # 演员权重衰减率
+        self.tag_weight_decay = tag_weight_decay         # 标签权重衰减率
         
         # 确保模型目录存在
         os.makedirs(os.path.dirname(model_path) if os.path.dirname(model_path) else '.', exist_ok=True)
@@ -84,29 +99,30 @@ class PlayCountPredictor:
     
     def parse_actors(self, actor_str: str) -> List[str]:
         """
-        解析演员字符串，返回演员列表
+        解析演员字符串，返回演员列表（保持原有顺序，第一个是主演）
         
         Args:
-            actor_str: 演员字符串（换行分隔）
+            actor_str: 演员字符串（换行分隔，按权重从高到低排序）
             
         Returns:
-            演员列表
+            演员列表（保持原有顺序，第一个是主演）
         """
         if not actor_str or pd.isna(actor_str):
             return []
         
         actors = [a.strip() for a in str(actor_str).split('\n') if a.strip()]
+        # 保持原有顺序，第一个演员是主演，权重最高
         return actors
     
     def parse_tags(self, tag_str: str) -> List[str]:
         """
-        解析标签字符串，返回标签列表
+        解析标签字符串，返回标签列表（保持原有顺序，第一个是最重要的标签）
         
         Args:
-            tag_str: 标签字符串（逗号分隔）
+            tag_str: 标签字符串（支持逗号、空格、换行分隔，按重要性从高到低排序）
             
         Returns:
-            标签列表
+            标签列表（保持原有顺序，第一个是最重要的标签）
         """
         if not tag_str or pd.isna(tag_str):
             return []
@@ -122,6 +138,7 @@ class PlayCountPredictor:
             # 如果没有分隔符，直接返回原字符串
             tags = [str(tag_str).strip()]
         
+        # 保持原有顺序，第一个标签最重要，权重最高
         return tags
     
     def build_feature_vocabularies(self, actors_list: List[List[str]], 
@@ -165,13 +182,17 @@ class PlayCountPredictor:
         """
         将演员和标签编码为特征向量
         
+        根据演员和标签的位置（权重）进行编码：
+        - 如果启用位置权重：排在前面的演员/标签权重更高
+        - 如果未启用位置权重：使用简单的独热编码
+        
         Args:
-            actors: 演员列表
-            tags: 标签列表
+            actors: 演员列表（按权重从高到低排序，第一个是主演）
+            tags: 标签列表（按权重从高到低排序，第一个是最重要的标签）
             include_counts: 是否包含数量特征（演员数量、标签数量）
             
         Returns:
-            特征向量（二进制特征 + 可选的数量特征）
+            特征向量（加权特征 + 可选的数量特征）
         """
         if self.actor_vocab is None or self.tag_vocab is None:
             raise ValueError("特征词汇表未初始化，请先训练模型")
@@ -181,21 +202,35 @@ class PlayCountPredictor:
         feature_size = base_feature_size + (2 if include_counts else 0)
         features = np.zeros(feature_size, dtype=np.float32)
         
-        # 编码演员特征（独热编码）
+        # 编码演员特征（支持位置权重）
         actor_count = 0
-        for actor in actors:
+        for position, actor in enumerate(actors):
             if actor in self.actor_vocab:
                 idx = self.actor_vocab[actor]
-                features[idx] = 1.0
+                if self.use_position_weight:
+                    # 使用位置权重：第1个演员权重1.0，第2个1.0-decay，第3个1.0-2*decay...
+                    # 权重最小为0.1，确保不会完全忽略
+                    weight = max(1.0 - position * self.actor_weight_decay, 0.1)
+                    features[idx] = max(features[idx], weight)  # 取最大值，避免重复演员覆盖
+                else:
+                    # 简单独热编码
+                    features[idx] = 1.0
                 actor_count += 1
         
-        # 编码标签特征（独热编码）
+        # 编码标签特征（支持位置权重）
         tag_count = 0
         tag_start_idx = len(self.actor_vocab)
-        for tag in tags:
+        for position, tag in enumerate(tags):
             if tag in self.tag_vocab:
                 idx = tag_start_idx + self.tag_vocab[tag]
-                features[idx] = 1.0
+                if self.use_position_weight:
+                    # 使用位置权重：第1个标签权重1.0，第2个1.0-decay，第3个1.0-2*decay...
+                    # 权重最小为0.1，确保不会完全忽略
+                    weight = max(1.0 - position * self.tag_weight_decay, 0.1)
+                    features[idx] = max(features[idx], weight)  # 取最大值，避免重复标签覆盖
+                else:
+                    # 简单独热编码
+                    features[idx] = 1.0
                 tag_count += 1
         
         # 添加数量特征（归一化）
@@ -617,11 +652,16 @@ class PlayCountPredictor:
                 'actor_vocab': self.actor_vocab,
                 'tag_vocab': self.tag_vocab,
                 'use_log_transform': self.use_log_transform,
-                'model_type': self.model_type
+                'model_type': self.model_type,
+                'use_position_weight': self.use_position_weight,
+                'actor_weight_decay': self.actor_weight_decay,
+                'tag_weight_decay': self.tag_weight_decay
             }
             with open(self.model_path, 'wb') as f:
                 pickle.dump(model_data, f)
             print(f"模型已保存到: {self.model_path}")
+            if self.use_position_weight:
+                print(f"位置权重配置: 演员衰减率={self.actor_weight_decay}, 标签衰减率={self.tag_weight_decay}")
         except Exception as e:
             print(f"保存模型错误: {e}")
     
@@ -644,6 +684,10 @@ class PlayCountPredictor:
             self.tag_vocab = model_data.get('tag_vocab')
             self.use_log_transform = model_data.get('use_log_transform', True)
             self.model_type = model_data.get('model_type', 'random_forest')
+            # 加载位置权重配置（兼容旧模型）
+            self.use_position_weight = model_data.get('use_position_weight', True)
+            self.actor_weight_decay = model_data.get('actor_weight_decay', 0.2)
+            self.tag_weight_decay = model_data.get('tag_weight_decay', 0.2)
             
             if self.model is None:
                 return False
@@ -652,6 +696,10 @@ class PlayCountPredictor:
             print(f"模型已从 {self.model_path} 加载")
             print(f"模型类型: {self.model_type}, 对数变换: {self.use_log_transform}")
             print(f"特征维度：演员 {len(self.actor_vocab) if self.actor_vocab else 0} 个，标签 {len(self.tag_vocab) if self.tag_vocab else 0} 个")
+            if self.use_position_weight:
+                print(f"位置权重: 启用 (演员衰减率={self.actor_weight_decay}, 标签衰减率={self.tag_weight_decay})")
+            else:
+                print(f"位置权重: 禁用 (使用简单独热编码)")
             return True
         except Exception as e:
             print(f"加载模型错误: {e}")
@@ -669,12 +717,16 @@ class PlayCountPredictor:
         
         info = {
             'is_trained': True,
-            'model_type': 'LinearRegression',
+            'model_type': self.model_type,
             'model_path': self.model_path,
             'actor_feature_count': len(self.actor_vocab) if self.actor_vocab else 0,
             'tag_feature_count': len(self.tag_vocab) if self.tag_vocab else 0,
             'total_feature_count': (len(self.actor_vocab) if self.actor_vocab else 0) + 
-                                   (len(self.tag_vocab) if self.tag_vocab else 0)
+                                   (len(self.tag_vocab) if self.tag_vocab else 0),
+            'use_position_weight': self.use_position_weight,
+            'actor_weight_decay': self.actor_weight_decay,
+            'tag_weight_decay': self.tag_weight_decay,
+            'use_log_transform': self.use_log_transform
         }
         
         if hasattr(self.model, 'coef_'):
@@ -685,18 +737,29 @@ class PlayCountPredictor:
         return info
 
 
-def get_predictor(model_path: str = "models/playcount_model.pkl") -> PlayCountPredictor:
+def get_predictor(model_path: str = "models/playcount_model.pkl",
+                 use_position_weight: bool = True,
+                 actor_weight_decay: float = 0.2,
+                 tag_weight_decay: float = 0.2) -> PlayCountPredictor:
     """
     获取预测器实例（工厂方法）
     
     Args:
         model_path: 模型保存路径
-        
+        use_position_weight: 是否使用位置权重（排在前面的演员/标签权重更高）
+        actor_weight_decay: 演员权重衰减率（每个位置递减的权重值）
+        tag_weight_decay: 标签权重衰减率
+    
     Returns:
         预测器实例
     """
-    predictor = PlayCountPredictor(model_path)
-    # 尝试加载已存在的模型
+    predictor = PlayCountPredictor(
+        model_path=model_path,
+        use_position_weight=use_position_weight,
+        actor_weight_decay=actor_weight_decay,
+        tag_weight_decay=tag_weight_decay
+    )
+    # 尝试加载已存在的模型（加载时会覆盖权重配置）
     predictor.load_model()
     return predictor
 
